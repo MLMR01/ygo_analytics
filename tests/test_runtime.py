@@ -43,5 +43,6 @@ class RuntimeIntegrationTests(unittest.TestCase):
                 library=self.paths.library,
                 database=self.paths.database,
                 scripts=self.paths.scripts,
+                supplemental_database=self.paths.supplemental_database,
             )
         self.assertEqual(paths, self.paths)

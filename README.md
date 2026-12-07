@@ -1,6 +1,6 @@
 # ygo_analytics
 
-A Python SDK for local Yu-Gi-Oh! analytics using EDOPro resources. The SDK provides local dependency provisioning, runtime discovery, and low-level OCGCore bindings.
+A Python SDK for local Yu-Gi-Oh! analytics using EDOPro resources. The SDK provides local dependency provisioning, low-level OCGCore bindings, and card and deck management.
 
 ## Install and provision
 
@@ -34,32 +34,44 @@ with closing(runtime.open_database()) as database:
 print(runtime.scripts)
 ```
 
-Discovery also accepts `library`, `database`, and `scripts` overrides for resources installed elsewhere. Runtime discovery, library loading, and read-only SQLite access work offline after provisioning.
+The provisioned runtime opens `cards.cdb` and also attaches `release-betb.cdb` if present. Both are read-only. Card lookups and native callbacks use the release file as a fallback when a passcode is absent from the primary file. Discovery accepts `library`, `database`, `supplemental_database`, and `scripts` overrides. When specifying a custom primary database, pass `supplemental_database` explicitly to use a fallback. These operations work offline after provisioning.
 
-## Native API
+## Load a deck into OCGCore
 
 ```python
+from contextlib import closing
+
 from ygo_analytics import RuntimePaths
-from ygo_analytics.native import CardData, NativeCore, Player
+from ygo_analytics.cards import CardDatabase
+from ygo_analytics.decks import Deck, insert_deck
+from ygo_analytics.native import Location, NativeCore, Player
+from ygo_analytics.scripts import ScriptResolver
 
 runtime = RuntimePaths.discover(".ygo-runtime")
 core = NativeCore(runtime.load_library())
-print(core.version())  # (11, 0)
+scripts = ScriptResolver(runtime.scripts)
+deck = Deck.read("tests/fixtures/blue-eyes.ydk")
 
-duel = core.create_duel(
-    seed=(1, 2, 3, 4),
-    team1=Player(8000, 5, 1),
-    team2=Player(8000, 5, 1),
-    card_reader=lambda code: CardData(),
-    script_reader=lambda name: None,
-)
-try:
-    print(duel.query_field())
-finally:
-    duel.close()
+with closing(runtime.open_database()) as connection:
+    cards = CardDatabase(connection)
+    print(cards.get(deck.main[0]))
+    with closing(core.create_duel(
+        seed=(1, 2, 3, 4),
+        team1=Player(8000, 5, 1),
+        team2=Player(8000, 5, 1),
+        card_reader=cards.read_card,
+        script_reader=scripts.read_script,
+    )) as duel:
+        scripts.load_globals(duel)
+        insert_deck(duel, deck, team=0)
+        print(duel.query_count(0, Location.DECK))  # 40
 ```
 
-The readers above are empty fixtures for creating a handle. To insert cards, supply the relevant metadata and Lua source. The script reader receives a filename as bytes and returns source bytes or `None`. Keep calls in OCGCore API order and submit only response bytes for the current engine prompt. Message and query methods return independent copies of raw engine bytes. Queries can expose privileged engine state. After a `CallbackError`, close the duel before continuing with a new handle.
+`Deck.write(path)` writes Main, Extra, and Side to YDK in file order, including duplicates. `insert_deck` loads only Main and Extra into the specified team before the duel starts. `CardDatabase.find_by_name(name)` returns all exact name matches in passcode order, with ASCII case folding. Keep the read-only connection open until the duel is closed. The card reader raises for unknown passcodes or incomplete native data.
+
+The script reader searches explicit overrides, then the CardScripts root, `official`, and the other immediate subdirectories in name order. It returns `None` for absent scripts, which can be normal for cards without effects. `load_globals` loads `constant.lua` and `utility.lua` before card insertion, including their dependencies through the script reader.
+
+For subsequent native calls, use OCGCore API order and submit only response bytes for the current engine prompt. Queries can expose privileged engine state. After a `CallbackError`, close the duel before continuing with a new handle.
 
 ## Licenses
 
