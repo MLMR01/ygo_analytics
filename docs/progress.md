@@ -11,13 +11,18 @@ Implementation lives in the `ygo_analytics` package, `ygo-provision` command, an
 
 Verified on Debian 13 x86-64 with CPython 3.12.14 and GCC 14.2.0. Other environments and the broader card catalog have yet to be verified.
 
-## 1.2 Native Python bindings — NOT STARTED
+## 1.2 Native Python bindings — COMPLETE
 
-Prerequisite 1.1 is complete. Implementation and tests are pending.
+`ygo_analytics.native` binds the pinned OCGCore 11.0 API using standard-library `ctypes`. The binding reuses the 1.1 library loader and owns callback lifetimes, native duel destruction, and copies of engine buffers. The implementation was checked against the pinned OCGCore headers, EDOPro's dynamic loader, ScriptChecker, and the `ctypes` approaches in [yugioh-agent](https://github.com/cjiang1209/yugioh-agent/tree/a83f506c42c40211cbf4c002a3532bc8b9f32653/env) and [ygo-harness](https://github.com/kwabenaa/ygo-harness/blob/09109ee12e25570b8aaa61958eb09631bfa397b0/engine/ocgapi.py). The raw C API is small enough to bind directly without another dependency.
+
+- `python -m pip install --no-build-isolation --no-deps .` and `python -m pip check` succeeded.
+- `YGO_TEST_RUNTIME=/workspace/work/runtime python -X faulthandler -m unittest discover -s tests -v` passed all 10 tests. The C++ layout probe matched the pinned headers. Native tests cover version, creation and destruction, card/script/log callbacks, query and message copies, response submission, and callback error cleanup.
+
+Verified with the same Debian 13 x86-64, CPython 3.12.14, and GCC 14.2.0 environment as 1.1. The native tests use one synthetic card and fixture scripts. Production resource adapters belong to 1.3.
 
 ## 1.3 Card and deck management — NOT STARTED
 
-Prerequisite 1.2 is pending.
+Prerequisite 1.2 is complete.
 
 ## 1.4 Duel lifecycle — NOT STARTED
 
