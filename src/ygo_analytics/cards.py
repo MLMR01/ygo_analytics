@@ -15,7 +15,7 @@ _SELECT = """
     SELECT datas.id, texts.name, texts.desc, datas.ot, datas.alias, datas.setcode,
            datas.type, datas.atk, datas.def, datas.level, datas.race, datas.attribute,
            datas.category
-    FROM datas LEFT JOIN texts USING (id)
+    FROM {schema}.datas LEFT JOIN {schema}.texts USING (id)
 """
 
 
@@ -132,18 +132,32 @@ class CardDatabase:
 
     def __init__(self, connection: sqlite3.Connection):
         self._connection = connection
+        self._supplemental = any(
+            row[1] == "supplemental" for row in connection.execute("PRAGMA database_list")
+        )
 
     def get(self, card_id: int) -> Card | None:
         """Find a card by passcode."""
-        row = self._connection.execute(_SELECT + " WHERE datas.id = ?", (card_id,)).fetchone()
+        lookup = _SELECT + " WHERE datas.id = ?"
+        row = self._connection.execute(lookup.format(schema="main"), (card_id,)).fetchone()
+        if row is None and self._supplemental:
+            row = self._connection.execute(
+                lookup.format(schema="supplemental"), (card_id,),
+            ).fetchone()
         return None if row is None else _card_from_row(row)
 
     def find_by_name(self, name: str) -> tuple[Card, ...]:
         """Find exact names with SQLite ASCII case folding, ordered by passcode."""
-        rows = self._connection.execute(
-            _SELECT + " WHERE texts.name = ? COLLATE NOCASE ORDER BY datas.id", (name,),
-        )
-        return tuple(_card_from_row(row) for row in rows)
+        lookup = _SELECT + " WHERE texts.name = ? COLLATE NOCASE"
+        rows = list(self._connection.execute(lookup.format(schema="main"), (name,)))
+        if self._supplemental:
+            rows.extend(self._connection.execute(
+                lookup.format(schema="supplemental")
+                + " AND NOT EXISTS (SELECT 1 FROM main.datas AS primary_card"
+                  " WHERE primary_card.id = supplemental.datas.id)",
+                (name,),
+            ))
+        return tuple(_card_from_row(row) for row in sorted(rows, key=lambda row: row[0]))
 
     def read_card(self, code: int) -> CardData:
         """Supply native data for a card-reader callback."""

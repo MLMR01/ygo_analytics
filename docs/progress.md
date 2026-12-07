@@ -25,10 +25,12 @@ Verified with the same Debian 13 x86-64, CPython 3.12.14, and GCC 14.2.0 environ
 `cards.py` exposes SQLite metadata and the native card reader, `scripts.py` resolves CardScripts and loads its global helpers, and `decks.py` implements YDK I/O and active-deck insertion. The field mappings, Lua bootstrap order and deck insertion order follow [EDOPro](https://github.com/edo9300/edopro/tree/e34c0b9566c7d2ce0c28ca59bb434bf99458746b/gframe).
 
 - `python -m pip install --no-build-isolation --no-deps .` and `python -m pip check` succeeded.
-- `YGO_TEST_RUNTIME=/workspace/work/runtime python -X faulthandler -m unittest discover -s tests -v` passed all 16 tests on Debian 13 x86-64 with the pinned OCGCore 11.0, BabelCDB and CardScripts revisions.
+- `YGO_TEST_RUNTIME=/workspace/work/runtime python -X faulthandler -m unittest discover -s tests -v` passed all 18 tests on Debian 13 x86-64 with the pinned OCGCore 11.0, BabelCDB and CardScripts revisions.
 - The real-card integration loaded a 40-card Main and five-card Extra into OCGCore from a Blue-Eyes YDK, verified their order with native queries, and confirmed that the six Side Deck cards were excluded. OCGCore reported no Lua errors during the test.
 
-The adapter uses one configured CDB and unpacked Lua directories. The test stops after loading and querying the deck. Running a real-card duel through its lifecycle belongs to 1.4.
+The Ars Magna Elfnote deck verification resolved every passcode with default discovery. OCGCore loaded 40 Main and 15 Extra cards in order, excluded all 15 Side cards, and reported no Lua errors.
+
+The adapter uses the primary CDB, the supplemental release CDB when present, and unpacked Lua directories. The test stops after loading and querying the deck. Running a real-card duel through its lifecycle belongs to 1.4.
 
 ## 1.4 Duel lifecycle — NOT STARTED
 

@@ -59,6 +59,29 @@ class ScriptTests(unittest.TestCase):
 
 
 class CardDatabaseTests(unittest.TestCase):
+    def test_primary_passcode_wins_even_when_names_differ(self):
+        with closing(sqlite3.connect(":memory:")) as connection:
+            connection.execute("ATTACH DATABASE ':memory:' AS supplemental")
+            for schema in ("main", "supplemental"):
+                connection.executescript(f"""
+                    CREATE TABLE {schema}.datas (
+                        id INTEGER PRIMARY KEY, ot INTEGER, alias INTEGER, setcode INTEGER,
+                        type INTEGER, atk INTEGER, def INTEGER, level INTEGER, race INTEGER,
+                        attribute INTEGER, category INTEGER
+                    );
+                    CREATE TABLE {schema}.texts (id INTEGER PRIMARY KEY, name TEXT, desc TEXT);
+                """)
+            connection.executescript("""
+                INSERT INTO main.datas (id) VALUES (1);
+                INSERT INTO main.texts (id, name) VALUES (1, 'Primary');
+                INSERT INTO supplemental.datas (id) VALUES (1), (2);
+                INSERT INTO supplemental.texts (id, name) VALUES (1, 'Old name'), (2, 'Primary');
+            """)
+            cards = CardDatabase(connection)
+            self.assertEqual(cards.get(1).name, "Primary")
+            self.assertEqual(cards.find_by_name("Old name"), ())
+            self.assertEqual(tuple(card.id for card in cards.find_by_name("Primary")), (1, 2))
+
     def test_null_fields_remain_unknown_and_cannot_be_supplied_to_core(self):
         with closing(sqlite3.connect(":memory:")) as connection:
             connection.executescript("""
@@ -87,6 +110,12 @@ class CardResourceIntegrationTests(unittest.TestCase):
         connection = self.runtime.open_database()
         self.addCleanup(connection.close)
         self.cards = CardDatabase(connection)
+
+    def test_default_database_resolves_release_card(self):
+        card = self.cards.get(90875418)
+        self.assertEqual(card.name, "Theorealize Medius")
+        self.assertEqual(self.cards.find_by_name("theorealize medius"), (card,))
+        self.assertEqual(self.cards.read_card(card.id).attack, card.attack)
 
     def test_id_name_and_native_field_mapping(self):
         blue_eyes = self.cards.get(89631139)

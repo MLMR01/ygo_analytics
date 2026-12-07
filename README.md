@@ -34,7 +34,7 @@ with closing(runtime.open_database()) as database:
 print(runtime.scripts)
 ```
 
-Discovery also accepts `library`, `database`, and `scripts` overrides for resources installed elsewhere. Runtime discovery, library loading, and read-only SQLite access work offline after provisioning.
+The provisioned runtime opens `cards.cdb` and also attaches `release-betb.cdb` if present. Both are read-only. Card lookups and native callbacks use the release file as a fallback when a passcode is absent from the primary file. Discovery accepts `library`, `database`, `supplemental_database`, and `scripts` overrides. When specifying a custom primary database, pass `supplemental_database` explicitly to use a fallback. These operations work offline after provisioning.
 
 ## Load a deck into OCGCore
 
