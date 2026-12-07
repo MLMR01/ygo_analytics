@@ -73,6 +73,29 @@ The script reader searches explicit overrides, then the CardScripts root, `offic
 
 For subsequent native calls, use OCGCore API order and submit only response bytes for the current engine prompt. Queries can expose privileged engine state. After a `CallbackError`, close the duel before continuing with a new handle.
 
+## Advance a duel
+
+```python
+from ygo_analytics import RuntimePaths
+from ygo_analytics.decks import Deck
+from ygo_analytics.duel import Duel, DuelConfig, DuelState
+
+runtime = RuntimePaths.discover(".ygo-runtime")
+deck = Deck.read("tests/fixtures/blue-eyes.ydk")
+
+with Duel(runtime, DuelConfig(seed=(1, 2, 3, 4))) as duel:
+    duel.add_deck(deck, team=0)
+    duel.add_deck(deck, team=1)
+    duel.start()
+    while duel.state is DuelState.RUNNING:
+        step = duel.process()
+        print(step.status, step.messages.hex())
+```
+
+The configuration takes four unsigned 64-bit OCGCore seed words and defaults to the pinned Master Rule 5 flags. Use `PlayerConfig` to set each team's life points and draw counts. Deck insertion preserves the supplied order. The caller can shuffle its deck before insertion when desired.
+
+`process()` returns one native status and its raw message bytes. At `AWAITING_RESPONSE`, pass upstream-encoded reply bytes to `set_response()` before processing again. The lifecycle stops on native `END` or a `MSG_WIN` frame. The context manager releases the handle and database even if an exception escapes. `state` remains `ENDED` or `FAILED` after cleanup when either was reached, and `closed` reports whether resources have been released.
+
 ## Licenses
 
 The SDK is distributed under the [GNU AGPL](LICENSE). OCGCore is AGPL-3.0-or-later, CardScripts ships the AGPL text, and the pinned Lua interpreter carries the MIT license. BabelCDB does not declare a repository-wide license at the pinned revision. The provisioner keeps upstream checkouts and their notices locally. Check the applicable upstream terms before redistributing source, binaries, or card resources.
