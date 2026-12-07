@@ -1,0 +1,18 @@
+{
+  "ocgcore": {
+    "url": "https://github.com/edo9300/ygopro-core.git",
+    "revision": "e7f3e9b461c09c1aca63a291883bb33ac21d6f58"
+  },
+  "lua": {
+    "url": "https://github.com/lua/lua/",
+    "revision": "6e22fedb74cf0c9b6656e9fce8b7331db847c605"
+  },
+  "card_scripts": {
+    "url": "https://github.com/ProjectIgnis/CardScripts.git",
+    "revision": "f624b87324bd8ae2a9244d6b9189c5af72751379"
+  },
+  "babel_cdb": {
+    "url": "https://github.com/ProjectIgnis/BabelCDB.git",
+    "revision": "3db6346d0e56aca4b3b9e123b625710e7423357d"
+  }
+}

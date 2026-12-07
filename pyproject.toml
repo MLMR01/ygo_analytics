@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ygo-analytics"
+version = "0.0.1"
+description = "Local Yu-Gi-Oh! analytics SDK"
+requires-python = ">=3.11"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+
+[project.scripts]
+ygo-provision = "ygo_analytics.provision:main"
+
+[tool.setuptools.package-data]
+ygo_analytics = ["upstream-lock.json"]
