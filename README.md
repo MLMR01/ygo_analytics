@@ -1,6 +1,6 @@
 # ygo_analytics
 
-A Python SDK for local Yu-Gi-Oh! analytics using EDOPro resources. Milestone 1.1 provides dependency provisioning and runtime discovery.
+A Python SDK for local Yu-Gi-Oh! analytics using EDOPro resources. The SDK provides local dependency provisioning, runtime discovery, and low-level OCGCore bindings.
 
 ## Install and provision
 
@@ -35,6 +35,31 @@ print(runtime.scripts)
 ```
 
 Discovery also accepts `library`, `database`, and `scripts` overrides for resources installed elsewhere. Runtime discovery, library loading, and read-only SQLite access work offline after provisioning.
+
+## Native API
+
+```python
+from ygo_analytics import RuntimePaths
+from ygo_analytics.native import CardData, NativeCore, Player
+
+runtime = RuntimePaths.discover(".ygo-runtime")
+core = NativeCore(runtime.load_library())
+print(core.version())  # (11, 0)
+
+duel = core.create_duel(
+    seed=(1, 2, 3, 4),
+    team1=Player(8000, 5, 1),
+    team2=Player(8000, 5, 1),
+    card_reader=lambda code: CardData(),
+    script_reader=lambda name: None,
+)
+try:
+    print(duel.query_field())
+finally:
+    duel.close()
+```
+
+The readers above are empty fixtures for creating a handle. To insert cards, supply the relevant metadata and Lua source. The script reader receives a filename as bytes and returns source bytes or `None`. Keep calls in OCGCore API order and submit only response bytes for the current engine prompt. Message and query methods return independent copies of raw engine bytes. Queries can expose privileged engine state. After a `CallbackError`, close the duel before continuing with a new handle.
 
 ## Licenses
 
