@@ -96,6 +96,14 @@ The configuration takes four unsigned 64-bit OCGCore seed words and defaults to 
 
 `process()` returns one native status and its raw message bytes. At `AWAITING_RESPONSE`, pass upstream-encoded reply bytes to `set_response()` before processing again. The lifecycle stops on native `END` or a `MSG_WIN` frame. The context manager releases the handle and database even if an exception escapes. `state` remains `ENDED` or `FAILED` after cleanup when either was reached, and `closed` reports whether resources have been released.
 
+## Inspect gameplay
+
+Wrap an existing `Duel` in `Gameplay(duel)` and call `gameplay.process()` in place of `duel.process()`. Each call returns structured events and decision prompts. `gameplay.snapshot()` queries both players' life points and zones, card addresses, active chain, turn, phase, and any duel result. For a seat-facing consumer, use `gameplay.observe(seat)`. It omits deck order, hides private card data and the other seat's prompt, and preserves unknown values as `None`.
+
+Read the current seat's prompt from its observation. A `ChoicePrompt` encodes a listed action, while selection, placement, and ordering prompts encode constrained combinations of candidates. Pass the returned bytes to `gameplay.set_response()`. Card addresses distinguish controller, location, sequence, and overlay sequence. Movement events preserve both endpoints. Addresses describe the current position and carry no persistent identifier through shuffles.
+
+The supported wire IDs are listed by the `Message` enum in [protocol.py](src/ygo_analytics/protocol.py). Coverage includes turns, draws, phases, moves, summoning and setting, chain events, battle, life-point updates and results. Supported prompts are idle and battle commands, chain and yes/no decisions, options and positions, card multi-selection, field placement, and card or chain ordering. Unsupported messages, including tribute, sum and counter selections, raise `UnsupportedMessage` with the wire ID and stop structured processing. The raw duel API remains available for other protocol work.
+
 ## Licenses
 
 The SDK is distributed under the [GNU AGPL](LICENSE). OCGCore is AGPL-3.0-or-later, CardScripts ships the AGPL text, and the pinned Lua interpreter carries the MIT license. BabelCDB does not declare a repository-wide license at the pinned revision. The provisioner keeps upstream checkouts and their notices locally. Check the applicable upstream terms before redistributing source, binaries, or card resources.
