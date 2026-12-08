@@ -52,10 +52,16 @@ Messages, responses and queries remain raw. Protocol decoding is Milestone 1.5.
 
 Coverage is limited to the documented message and query types. Instance addresses are local to a board position, with movement endpoints exposed when available. Replay and external controllers belong to 1.6.
 
-## 1.6 External control and replay — NOT STARTED
+## 1.6 External control and replay — COMPLETE
 
-Prerequisite 1.5 is complete.
+`replay.py` runs per-seat controllers on filtered observations and keeps a privileged in-memory recording of setup, runtime identity, native frames, prompts and submitted responses. Completed traces are replayed from a new duel with step-by-step comparison. Runs distinguish completion, unsupported behavior, aborts and failures.
+
+- `python -m pip install --no-build-isolation --no-deps .` and `python -m pip check` succeeded.
+- `YGO_TEST_RUNTIME=/workspace/work/runtime python -X faulthandler -m unittest discover -s tests -v` passed all 29 tests on Debian 13 x86-64 with pinned OCGCore 11.0.
+- Two complete real-card lines both replayed exactly. The alternative skipped the Pot of Greed activation before summoning. Tests also cover runtime and stream mismatches, aborts, unsupported messages, and invalid controller returns.
+
+Replay is verified for completed traces on the tested runtime. Recordings are in memory. Public SDK consolidation is Milestone 1.7.
 
 ## 1.7 Public SDK and packaging — NOT STARTED
 
-Prerequisite 1.6 is pending.
+Prerequisite 1.6 is complete.
