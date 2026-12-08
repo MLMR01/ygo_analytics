@@ -30,10 +30,14 @@ class Message(IntEnum):
     SELECT_CHAIN = 16
     SELECT_PLACE = 18
     SELECT_POSITION = 19
+    SELECT_TRIBUTE = 20
     SORT_CHAIN = 21
     SELECT_DISFIELD = 24
     SORT_CARD = 25
+    SELECT_UNSELECT_CARD = 26
+    CONFIRM_CARDS = 31
     SHUFFLE_DECK = 32
+    SHUFFLE_HAND = 33
     NEW_TURN = 40
     NEW_PHASE = 41
     MOVE = 50
@@ -63,6 +67,7 @@ class Message(IntEnum):
     ATTACK_DISABLED = 112
     DAMAGE_STEP_START = 113
     DAMAGE_STEP_END = 114
+    CARD_HINT = 160
 
 
 class Phase(IntEnum):
@@ -206,6 +211,40 @@ class SelectionPrompt(DecisionPrompt):
 
 
 @dataclass(frozen=True)
+class TributePrompt(SelectionPrompt):
+    """Minimum tribute value and maximum number of selected cards."""
+
+    values: tuple[int, ...]
+
+    def encode(self, indices: tuple[int, ...] | None) -> bytes:
+        if indices is None:
+            if self.cancelable:
+                return pack("=i", -1)
+            raise ValueError("This tribute selection cannot be canceled")
+        _validate_indices(indices, len(self.cards))
+        if len(indices) > self.maximum or sum(self.values[index] for index in indices) < self.minimum:
+            raise ValueError("Selection does not meet the tribute requirements")
+        return pack(f"=II{len(indices)}I", 0, len(indices), *indices)
+
+
+@dataclass(frozen=True)
+class IncrementalSelectionPrompt(ChoicePrompt):
+    """Choose one card to add or remove, or finish/cancel when offered."""
+
+    minimum: int = 0
+    maximum: int = 0
+    finishable: bool = False
+    cancelable: bool = False
+
+    def encode(self, action: ActionCandidate) -> bytes:
+        if action not in self.actions:
+            raise ValueError("Action is absent from this prompt")
+        if action.value == -1:
+            return pack("=i", -1)
+        return pack("=ii", 1, action.value)
+
+
+@dataclass(frozen=True)
 class PlacementPrompt(DecisionPrompt):
     count: int
     unavailable_mask: int
@@ -288,6 +327,7 @@ _PROMPTS = {
     Message.SELECT_EFFECTYN, Message.SELECT_YESNO, Message.SELECT_OPTION,
     Message.SELECT_POSITION, Message.SELECT_CARD, Message.SELECT_PLACE,
     Message.SELECT_DISFIELD, Message.SORT_CARD, Message.SORT_CHAIN,
+    Message.SELECT_TRIBUTE, Message.SELECT_UNSELECT_CARD,
 }
 
 
@@ -328,6 +368,28 @@ def _prompt(reader: _Reader, message: Message) -> DecisionPrompt:
         cancelable, minimum, maximum, count = reader.read("BIII")
         return SelectionPrompt(message, seat, tuple(_card(reader, "BBII") for _ in range(count)),
                                minimum, maximum, bool(cancelable))
+    if message == Message.SELECT_TRIBUTE:
+        cancelable, minimum, maximum, count = reader.read("BIII")
+        cards, values = [], []
+        for _ in range(count):
+            cards.append(_card(reader, "BBI"))
+            values.append(reader.read("B")[0])
+        return TributePrompt(message, seat, tuple(cards), minimum, maximum,
+                             bool(cancelable), tuple(values))
+    if message == Message.SELECT_UNSELECT_CARD:
+        finishable, cancelable, minimum, maximum = reader.read("BBII")
+        actions = []
+        for kind in ("select", "unselect"):
+            count, = reader.read("I")
+            for _ in range(count):
+                actions.append(ActionCandidate(kind, len(actions), _card(reader, "BBII")))
+        # A single wire response ends this selection. OCGCore determines its meaning.
+        if finishable or cancelable:
+            actions.append(ActionCandidate("finish" if finishable else "cancel", -1))
+        return IncrementalSelectionPrompt(
+            message, seat, tuple(actions), minimum=minimum, maximum=maximum,
+            finishable=bool(finishable), cancelable=bool(cancelable),
+        )
     if message in (Message.SELECT_PLACE, Message.SELECT_DISFIELD):
         count, mask = reader.read("BI")
         slots = tuple(
@@ -373,6 +435,19 @@ def _event(reader: _Reader, message: Message) -> Event:
         return Event(message, seat, draws=tuple(
             (code or None, Position(pos)) for code, pos in (reader.read("II") for _ in range(count))
         ))
+    if message == Message.CONFIRM_CARDS:
+        seat, count = reader.read("BI")
+        return Event(message, seat, cards=tuple(_card(reader, "BBI") for _ in range(count)))
+    if message == Message.SHUFFLE_HAND:
+        seat, count = reader.read("BI")
+        return Event(message, seat, cards=tuple(
+            CardCandidate(reader.read("I")[0] or None, CardRef(seat, Location.HAND, index))
+            for index in range(count)
+        ))
+    if message == Message.CARD_HINT:
+        ref = _ref(*reader.read("BBII"))
+        hint, value = reader.read("BQ")
+        return Event(message, value=value, hint_type=hint, locations=(ref,))
     if message in _LP_EVENTS:
         seat, value = reader.read("BI")
         return Event(message, seat, value)
