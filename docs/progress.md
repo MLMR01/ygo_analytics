@@ -32,13 +32,19 @@ The Ars Magna Elfnote deck verification resolved every passcode with default dis
 
 The adapter uses the primary CDB, the supplemental release CDB when present, and unpacked Lua directories. The test stops after loading and querying the deck. Running a real-card duel through its lifecycle belongs to 1.4.
 
-## 1.4 Duel lifecycle — NOT STARTED
+## 1.4 Duel lifecycle — COMPLETE
 
-Prerequisite 1.3 is complete.
+`duel.py` provides explicit seed, player and rule configuration, pre-start deck and card insertion, start, raw processing and response submission, query access, and context-managed cleanup. It preserves native statuses and stops on `END` or the upstream `MSG_WIN` frame. Setup and engine failures release the native handle before the database connection.
+
+- `python -m pip install --no-build-isolation --no-deps .` and `python -m pip check` succeeded.
+- `YGO_TEST_RUNTIME=/workspace/work/runtime python -X faulthandler -m unittest discover -s tests -v` passed all 22 tests on Debian 13 x86-64 with pinned OCGCore 11.0.
+- The Blue-Eyes fixture reached a native idle prompt, accepted an end-phase response, and advanced. A deck-out fixture ended when OCGCore emitted `MSG_WIN` with `CONTINUE`. Failure tests verified cleanup after missing card data and unsuccessful initialization.
+
+Messages, responses and queries remain raw. Protocol decoding is Milestone 1.5.
 
 ## 1.5 Gameplay protocol and state — NOT STARTED
 
-Prerequisite 1.4 is pending.
+Prerequisite 1.4 is complete.
 
 ## 1.6 External control and replay — NOT STARTED
 
