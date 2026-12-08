@@ -42,13 +42,19 @@ The adapter uses the primary CDB, the supplemental release CDB when present, and
 
 Messages, responses and queries remain raw. Protocol decoding is Milestone 1.5.
 
-## 1.5 Gameplay protocol and state — NOT STARTED
+## 1.5 Gameplay protocol and state — COMPLETE
 
-Prerequisite 1.4 is complete.
+`protocol.py` decodes supported OCGCore 11.0 messages and encodes prompt responses. `state.py` projects field, card and zone queries through `Gameplay` and exposes a separate seat observation. The layouts were checked against the pinned OCGCore headers and implementation and EDOPro's client and server handlers.
+
+- `python -m pip install --no-build-isolation --no-deps .` and `python -m pip check` succeeded.
+- `YGO_TEST_RUNTIME=/workspace/work/runtime python -X faulthandler -m unittest discover -s tests -v` passed all 26 tests on Debian 13 x86-64 with pinned OCGCore 11.0.
+- The complete real-card test resolved Pot of Greed, summoned Battle Ox, placed a face-down Spell for the other seat, and ended on a direct attack. It checked retry handling, duplicate-card addresses, raw response mappings, and seat visibility.
+
+Coverage is limited to the documented message and query types. Instance addresses are local to a board position, with movement endpoints exposed when available. Replay and external controllers belong to 1.6.
 
 ## 1.6 External control and replay — NOT STARTED
 
-Prerequisite 1.5 is pending.
+Prerequisite 1.5 is complete.
 
 ## 1.7 Public SDK and packaging — NOT STARTED
 
