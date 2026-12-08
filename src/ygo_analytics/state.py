@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, replace
 
-from .duel import Duel, DuelState
+from .duel import Duel, DuelState, DuelStep
 from .native import Location, Position, QueryFlag, QueryInfo
 from .protocol import (
     CardCandidate, CardRef, ChainLink, ChoicePrompt, DecisionPrompt, DuelResult, Event, Message,
@@ -238,6 +238,7 @@ class Gameplay:
         self._prompt = None
         self._submitted_prompt = None
         self._error = None
+        self._last_step = None
 
     def _check(self) -> None:
         if self._error is not None:
@@ -245,7 +246,8 @@ class Gameplay:
 
     def process(self) -> tuple[Event | DecisionPrompt, ...]:
         self._check()
-        step = self.duel.process()
+        self._last_step = None
+        step = self._last_step = self.duel.process()
         try:
             decoded = decode_messages(step.messages)
             prompts = [item for item in decoded if isinstance(item, DecisionPrompt)]
@@ -272,6 +274,16 @@ class Gameplay:
             self._error = error
             raise
         return decoded
+
+    @property
+    def last_step(self) -> DuelStep | None:
+        """Last raw engine step, available even if decoding failed."""
+        return self._last_step
+
+    @property
+    def result(self) -> DuelResult | None:
+        self._check()
+        return self._result
 
     @property
     def prompt(self) -> DecisionPrompt | None:
